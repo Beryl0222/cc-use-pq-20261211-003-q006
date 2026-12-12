@@ -36,7 +36,7 @@ test("late new base copy invalidates just the outdated translation in the new fo
   const a = await issue(f.inputs, 20, old);
   const b = await issue(f.inputs, 25, next);
   assert.deepEqual(a.report.routes[0].issues, []);
-  assert.deepEqual(b.report.routes[0].issues, [{ stop: "Bridge", reason: "old_base" }]);
+  assert.deepEqual(b.report.routes[0].issues, [{ stop: "Bridge", reason: "old_base", leg: "outward" }]);
   assert.equal(b.report.routes[1].state, "available");
   const diff = await compare(old, next);
   assert.deepEqual(diff.details.map(row => [row.route, row.needsReprint]), [
@@ -70,7 +70,7 @@ test("two equally ranked drafts with opposing text hold that stop and do not use
   const correction = { ...f.copy.bridge, text: "另一稿", received: 8 };
   await f.raw("river.wire", [...f.river, correction]);
   const conflicting = await preview(f.inputs, 20);
-  assert.deepEqual(conflicting.routes[2].issues, [{ stop: "Bridge", reason: "contested" }]);
+  assert.deepEqual(conflicting.routes[2].issues, [{ stop: "Bridge", reason: "contested", leg: "outward" }]);
   assert.deepEqual(conflicting.routes[2].ribbon.map(row => row.stop), ["Mill"]);
   assert.equal(conflicting.routes[1].ribbon[0].text, f.copy.barn.text);
   await f.raw("river.wire", [correction, ...f.river]);
@@ -100,11 +100,13 @@ test("walk opening and directional links constrain the full trip rather than its
   assert.deepEqual(result.routes[0].ribbon[1].walk, { from: 37, to: 43, wait: 2 });
   settings.links[0].windows = [{ from: 85, to: 96 }];
   await f.json("guide.json", settings);
-  assert.deepEqual((await preview(f.inputs, 20)).routes[0].issues, [{ stop: "Mill", reason: "closed_link" }]);
+  assert.deepEqual((await preview(f.inputs, 20)).routes[0].issues,
+    [{ stop: "Mill", reason: "closed_link", leg: "outward", gate: "Bridge/Mill" }]);
   settings.links[0].from = "Mill";
   settings.links[0].to = "Bridge";
   await f.json("guide.json", settings);
-  assert.deepEqual((await preview(f.inputs, 20)).routes[0].issues, [{ stop: "Mill", reason: "disconnected" }]);
+  assert.deepEqual((await preview(f.inputs, 20)).routes[0].issues,
+    [{ stop: "Mill", reason: "disconnected", leg: "outward" }]);
 });
 
 test("original content change invalidates both foldout replay and raw extract", async t => {

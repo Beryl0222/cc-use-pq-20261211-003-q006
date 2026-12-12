@@ -1,4 +1,4 @@
-import { byTime, fields, id, interval, list, positive, unique, type Interval } from "../values.js";
+import { byTime, fields, id, interval, list, natural, positive, unique, type Interval } from "../values.js";
 
 export interface Stop {
   stop: string;
@@ -18,6 +18,7 @@ export interface Route {
   first: number;
   latest: number;
   language: string;
+  timings: Map<string, number>;
 }
 export interface Guide {
   edition: string;
@@ -54,14 +55,25 @@ export function connection(from: string, to: string) {
 }
 
 function route(item: unknown): Route {
-  const row = fields(item, ["route", "stops", "first", "latest", "language"], "route");
+  const row = fields(item, ["route", "stops", "first", "latest", "language", "timings"], "route");
   const window = interval(row.first, row.latest, "route window");
   const stops = list(row.stops, 60, key => id(key, "planned stop"));
-  if (!stops.length || new Set(stops).size !== stops.length) {
-    throw new Error("route must contain distinct stops");
+  if (!stops.length) {
+    throw new Error("route must contain stops");
+  }
+  const entries = row.timings === undefined ? [] : list(row.timings, 60, entry => {
+    const detail = fields(entry, ["stop", "minutes"], "route timing");
+    return { stop: id(detail.stop, "timing stop"), minutes: natural(detail.minutes, "timing minutes", 1440) };
+  });
+  const timings = new Map(Array.from(unique(entries, detail => detail.stop, "route timing")
+    .values(), detail => [detail.stop, detail.minutes] as const));
+  for (const key of timings.keys()) {
+    if (!stops.includes(key)) {
+      throw new Error("route timing references a stop not on the route");
+    }
   }
   return { route: id(row.route, "route"), stops, first: window.from, latest: window.to,
-    language: id(row.language, "printed language") };
+    language: id(row.language, "printed language"), timings };
 }
 
 export function guide(raw: unknown): Guide {

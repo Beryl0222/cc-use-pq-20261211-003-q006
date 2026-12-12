@@ -9,15 +9,19 @@ function byStop(stop?: PrintedStop) {
   if (!stop) {
     return null;
   }
-  return { digest: stop.digest, visit: stop.visit, walk: stop.walk ?? null, origin: stop.source };
+  return { digest: stop.digest, visit: stop.visit, walk: stop.walk ?? null, origin: stop.source, leg: stop.leg };
+}
+
+function keyOf(stop: PrintedStop) {
+  return stop.stop + "/" + stop.leg;
 }
 
 function changedStops(initial?: Route, current?: Route) {
-  const before = new Map(initial?.ribbon.map(row => [row.stop, row]));
-  const after = new Map(current?.ribbon.map(row => [row.stop, row]));
-  return [...new Set([...before.keys(), ...after.keys()])].sort(order).flatMap(stop => {
-    const a = byStop(before.get(stop));
-    const b = byStop(after.get(stop));
+  const before = new Map(initial?.ribbon.map(row => [keyOf(row), row]));
+  const after = new Map(current?.ribbon.map(row => [keyOf(row), row]));
+  return [...new Set([...before.keys(), ...after.keys()])].sort(order).flatMap(key => {
+    const a = byStop(before.get(key));
+    const b = byStop(after.get(key));
     if (fingerprint(a) === fingerprint(b)) {
       return [];
     }
@@ -33,7 +37,7 @@ function changedStops(initial?: Route, current?: Route) {
     } else {
       reason = "source";
     }
-    return [{ stop, reason, before: a, after: b }];
+    return [{ stop: key.split("/")[0], reason, before: a, after: b }];
   });
 }
 

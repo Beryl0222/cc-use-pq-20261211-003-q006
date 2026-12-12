@@ -29,15 +29,18 @@ test("contradictory closure submissions are recorded and use their union for pub
   assert.equal(at.routes[1].state, "available");
 });
 
-test("invalid revised guide cannot assign routes to repeated or unknown stops", () => {
+test("invalid revised guide rejects unknown stops, timing references and overlapping windows while allowing revisits", () => {
   const spec = sample();
   spec.routes[0].stops.push("Bridge");
-  assert.throws(() => guide(spec), /distinct stops/);
+  assert.doesNotThrow(() => guide(spec));
   spec.routes[0].stops[2] = "Unknown";
   assert.throws(() => guide(spec), /unknown stop/);
   spec.routes[0].stops.pop();
   spec.stops[0].windows.push({ from: 30, to: 33 });
   assert.throws(() => guide(spec), /overlapping/);
+  spec.stops[0].windows.pop();
+  spec.routes[0].timings = [{ stop: "Barn", minutes: 4 }];
+  assert.throws(() => guide(spec), /not on the route/);
 });
 
 test("changed walking window is reported as timing, independent of copy changes", async t => {

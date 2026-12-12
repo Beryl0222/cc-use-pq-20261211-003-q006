@@ -1,6 +1,7 @@
 import { fields, id, interval, list, natural, order, unique, type Interval } from "../values.js";
 import { readJson } from "../files.js";
 import { fingerprint, readIssue, writeOnce } from "./archive.js";
+import type { Itinerary } from "../walk/itinerary.js";
 
 type Review = Awaited<ReturnType<typeof readIssue>>;
 type Route = Review["report"]["routes"][number];
@@ -12,10 +13,12 @@ export interface Card {
   guide: string;
   expires: number;
   starts: number;
+  returnsAt: number;
   lastStop: number;
-  stops: Array<{ stop: string; starts: number; ends: number }>;
+  gates: Itinerary["gates"];
+  stops: Array<{ stop: string; starts: number; ends: number; leg: "outward" | "return" }>;
 }
-type Pending = { kiosk: string; route: string; reason: "unknown_route" | "unavailable_route" | "language" | "window" | "requested_twice" };
+type Pending = { kiosk: string; route: string; reason: "unknown_route" | "unavailable_route" | "return_pending" | "language" | "window" | "requested_twice"; gate?: string };
 
 function request(value: unknown) {
   const row = fields(value, ["kiosk", "routes", "hours", "languages"], "kiosk configuration");
@@ -56,6 +59,9 @@ export async function kioskCards(report: string, requested: string) {
         pending.push({ ...entry, reason: "requested_twice" });
       } else if (!route) {
         pending.push({ ...entry, reason: "unknown_route" });
+      } else if (route.state === "return_pending") {
+        const held = route.issues.find(item => item.leg === "return" && item.gate);
+        pending.push({ ...entry, reason: "return_pending", ...(held?.gate ? { gate: held.gate } : {}) });
       } else if (route.state !== "available" || route.ribbon.length === 0) {
         pending.push({ ...entry, reason: "unavailable_route" });
       } else if (!label.languages.has(route.language)) {
@@ -65,9 +71,12 @@ export async function kioskCards(report: string, requested: string) {
         if (!window) {
           pending.push({ ...entry, reason: "window" });
         } else {
+          const finalVisit = route.ribbon.at(-1)!.visit;
           cards.push({ ...entry, language: route.language, date: window, guide: review.checksum,
-            expires: window.to, starts: route.ribbon[0].visit.from, lastStop: route.ribbon.at(-1)!.visit.to,
-            stops: route.ribbon.map(item => ({ stop: item.stop, starts: item.visit.from, ends: item.visit.to })) });
+            expires: window.to, starts: route.ribbon[0].visit.from, returnsAt: finalVisit.to,
+            lastStop: finalVisit.to, gates: route.gates,
+            stops: route.ribbon.map(item => ({ stop: item.stop, starts: item.visit.from,
+              ends: item.visit.to, leg: item.leg })) });
         }
       }
       once.add(routeId);

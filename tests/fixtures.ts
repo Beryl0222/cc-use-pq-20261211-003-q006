@@ -19,7 +19,21 @@ export function drafts() {
   };
 }
 
-export function guide() {
+export interface GuideSpec {
+  format: "foldout/1";
+  edition: string;
+  stops: Array<{ stop: string; office: string; minutes: number; windows: Array<{ from: number; to: number }> }>;
+  links: Array<{ from: string; to: string; minutes: number; windows: Array<{ from: number; to: number }> }>;
+  routes: Array<{ route: string; language: string; first: number; latest: number;
+    stops: string[]; timings: Array<{ stop: string; minutes: number }> }>;
+}
+
+export function guide(): GuideSpec {
+  const routes: GuideSpec["routes"] = [
+    { route: "English", language: "en", first: 25, latest: 78, stops: ["Bridge", "Mill"], timings: [] },
+    { route: "FarmOnly", language: "base", first: 45, latest: 67, stops: ["Barn"], timings: [] },
+    { route: "RiverWalk", language: "base", first: 25, latest: 78, stops: ["Bridge", "Mill"], timings: [] },
+  ];
   return {
     format: "foldout/1", edition: "FirstPrint",
     stops: [
@@ -28,11 +42,7 @@ export function guide() {
       { stop: "Barn", office: "Farm", minutes: 10, windows: [{ from: 40, to: 82 }] },
     ],
     links: [{ from: "Bridge", to: "Mill", minutes: 6, windows: [{ from: 28, to: 92 }] }],
-    routes: [
-      { route: "English", language: "en", first: 25, latest: 78, stops: ["Bridge", "Mill"] },
-      { route: "FarmOnly", language: "base", first: 45, latest: 67, stops: ["Barn"] },
-      { route: "RiverWalk", language: "base", first: 25, latest: 78, stops: ["Bridge", "Mill"] },
-    ],
+    routes,
   };
 }
 
